@@ -1,22 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ProTasker | Master Your Day</title>
-    <meta name="description" content="A professional, aesthetic to-do list application to manage your daily tasks with style.">
-    
+    <meta name="description"
+        content="A professional, aesthetic to-do list application to manage your daily tasks with style.">
+
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+
     <!-- Styles -->
     <link rel="stylesheet" href="index.css">
-    
+
     <!-- Icons -->
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
 </head>
+
 <body>
 
     <div class="background-mesh">
@@ -31,10 +36,74 @@
                 <span class="material-icons-round logo-icon">check_circle</span>
                 <h1>ProTasker</h1>
             </div>
-            <div class="date-display" id="dateDisplay">
-                <!-- Date inserted via JS -->
+            <div class="header-right">
+                <div class="date-display" id="dateDisplay">
+                    <!-- Date inserted via JS -->
+                </div>
+                <div id="userSection" class="user-section hidden">
+                    <button id="adminBtn" class="admin-btn hidden" aria-label="Admin Dashboard"
+                        style="margin-right: 0.5rem; color: var(--color-accent);">
+                        <span class="material-icons-round">admin_panel_settings</span>
+                    </button>
+                    <span id="userEmail" class="user-email"></span>
+                    <button id="logoutBtn" class="logout-btn" aria-label="Logout">
+                        <span class="material-icons-round">logout</span>
+                    </button>
+                </div>
             </div>
         </header>
+
+        <!-- Admin Dashboard (Hidden by default) -->
+        <div id="adminDashboard" class="admin-dashboard glass-panel hidden">
+            <div class="dashboard-header">
+                <h2>Admin Dashboard</h2>
+                <button id="closeDashboardBtn" class="close-dashboard-btn">
+                    <span class="material-icons-round">close</span>
+                </button>
+            </div>
+            <div class="user-list-container">
+                <h3>User Management</h3>
+                <ul id="userList" class="user-list">
+                    <!-- User items injected via JS -->
+                </ul>
+            </div>
+        </div>
+
+        <!-- Auth Overlay -->
+        <div id="authOverlay" class="auth-overlay">
+            <div class="auth-card glass-panel">
+                <div class="auth-header">
+                    <span class="material-icons-round logo-icon">lock</span>
+                    <h2>Welcome</h2>
+                    <div class="auth-tabs">
+                        <button class="auth-tab active" data-tab="signin">Sign In</button>
+                        <button class="auth-tab" data-tab="signup">Sign Up</button>
+                    </div>
+                </div>
+
+                <form id="authForm" class="auth-form">
+                    <div id="usernameGroup" class="input-group hidden">
+                        <input type="text" id="usernameInput" placeholder="Username" autocomplete="username">
+                        <label for="usernameInput" class="input-label">Username</label>
+                    </div>
+                    <div class="input-group">
+                        <input type="email" id="emailInput" placeholder="Email address" required autocomplete="email">
+                        <label for="emailInput" class="input-label">Email</label>
+                    </div>
+                    <div class="input-group">
+                        <input type="password" id="passwordInput" placeholder="Password" required
+                            autocomplete="current-password">
+                        <label for="passwordInput" class="input-label">Password</label>
+                    </div>
+
+                    <button type="submit" class="add-btn auth-submit-btn">
+                        <span id="authSubmitText">Sign In</span>
+                        <span class="material-icons-round">arrow_forward</span>
+                    </button>
+                </form>
+                <p id="authMessage" class="auth-footer"></p>
+            </div>
+        </div>
 
         <section class="input-section glass-panel">
             <form id="todoForm" class="todo-form">
@@ -58,20 +127,22 @@
             <ul id="todoList" class="todo-list">
                 <!-- Tasks inserted via JS -->
             </ul>
-            
+
             <div id="emptyState" class="empty-state hidden">
                 <span class="material-icons-round empty-icon">task_alt</span>
                 <p>All caught up!</p>
                 <span class="sub-text">Enjoy your day.</span>
             </div>
         </section>
-        
+
         <footer class="app-footer">
             <span id="itemsLeft">0 items left</span>
             <button id="clearCompleted" class="text-btn">Clear Completed</button>
         </footer>
     </main>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="app.js"></script>
 </body>
+
 </html>

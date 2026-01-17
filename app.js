@@ -1,10 +1,17 @@
 /**
  * ProTasker Logic
- * Handles state, local storage, and DOM manipulation.
+ * Handles state, Supabase integration, and DOM manipulation.
  */
+
+// SUPABASE CONFIGURATION
+// TODO: REPLACE 'YOUR_SUPABASE_ANON_KEY' WITH YOUR ACTUAL KEY from Project Settings > API
+const supabaseUrl = 'https://igirprchlankaybstygf.supabase.co';
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnaXJwcmNobGFua2F5YnN0eWdmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg2MTY3MjUsImV4cCI6MjA4NDE5MjcyNX0.xeQYhkfYx0KI-ZR7R1KV7y0qbXQaDHgiyLdPf-sm0QA';
+const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
 
 // State
 let tasks = [];
+let user = null;
 let filterMode = 'all';
 
 // DOM Elements
@@ -17,9 +24,48 @@ const clearCompletedBtn = document.getElementById('clearCompleted');
 const filterBtns = document.querySelectorAll('.filter-btn');
 const dateDisplay = document.getElementById('dateDisplay');
 
+// Date Display
+function renderDate() {
+    const options = { weekday: 'long', month: 'long', day: 'numeric' };
+    const today = new Date();
+    dateDisplay.textContent = today.toLocaleDateString('en-US', options);
+}
+
+// Auth Elements
+const authOverlay = document.getElementById('authOverlay');
+const authForm = document.getElementById('authForm');
+const emailInput = document.getElementById('emailInput');
+const passwordInput = document.getElementById('passwordInput');
+const usernameInput = document.getElementById('usernameInput');
+const usernameGroup = document.getElementById('usernameGroup');
+const authSubmitText = document.getElementById('authSubmitText');
+const authMessage = document.getElementById('authMessage');
+const authTabs = document.querySelectorAll('.auth-tab');
+
+const userSection = document.getElementById('userSection');
+const userEmailDisplay = document.getElementById('userEmail');
+const logoutBtn = document.getElementById('logoutBtn');
+const adminBtn = document.getElementById('adminBtn');
+
+// Admin Elements
+const adminDashboard = document.getElementById('adminDashboard');
+const closeDashboardBtn = document.getElementById('closeDashboardBtn');
+const userList = document.getElementById('userList');
+
+let authMode = 'signin'; // 'signin' or 'signup'
+
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
-    loadTasks();
+    // Check initial session
+    supabaseClient.auth.getSession().then(({ data: { session } }) => {
+        handleSession(session);
+    });
+
+    // Listen for auth changes
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+        handleSession(session);
+    });
+
     renderDate();
     initEventListeners();
 });
@@ -27,12 +73,44 @@ document.addEventListener('DOMContentLoaded', () => {
 // Event Listeners
 function initEventListeners() {
     todoForm.addEventListener('submit', handleAddTask);
-    
+    authForm.addEventListener('submit', handleAuthSubmit);
+    logoutBtn.addEventListener('click', handleLogout);
+
+    // Auth Tabs
+    authTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            authTabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            authMode = tab.dataset.tab;
+
+            if (authMode === 'signup') {
+                usernameGroup.classList.remove('hidden');
+                authSubmitText.textContent = 'Sign Up';
+                usernameInput.required = true;
+            } else {
+                usernameGroup.classList.add('hidden');
+                authSubmitText.textContent = 'Sign In';
+                usernameInput.required = false;
+            }
+            authMessage.textContent = '';
+        });
+    });
+
+    // Admin Dashboard
+    adminBtn.addEventListener('click', () => {
+        adminDashboard.classList.remove('hidden');
+        loadAllUsers();
+    });
+
+    closeDashboardBtn.addEventListener('click', () => {
+        adminDashboard.classList.add('hidden');
+    });
+
     // Delegation for delete and check
     todoList.addEventListener('click', (e) => {
         const item = e.target.closest('.todo-item');
         if (!item) return;
-        
+
         const id = parseInt(item.dataset.id);
 
         if (e.target.closest('.delete-btn')) {
@@ -49,7 +127,7 @@ function initEventListeners() {
             // Update active state
             filterBtns.forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
-            
+
             // Set filter mode
             filterMode = btn.dataset.filter;
             renderTasks();
@@ -57,78 +135,282 @@ function initEventListeners() {
     });
 }
 
-// Date Display
-function renderDate() {
-    const options = { weekday: 'long', month: 'long', day: 'numeric' };
-    const today = new Date();
-    dateDisplay.textContent = today.toLocaleDateString('en-US', options);
+// Auth Logic
+async function handleSession(session) {
+    user = session?.user ?? null;
+
+    if (user) {
+        authOverlay.classList.remove('visible');
+        userSection.classList.remove('hidden');
+        userEmailDisplay.textContent = user.email;
+        loadTasks();
+        checkUserRole(user.id);
+    } else {
+        authOverlay.classList.add('visible');
+        userSection.classList.add('hidden');
+        adminBtn.classList.add('hidden');
+        userEmailDisplay.textContent = '';
+        tasks = [];
+        renderTasks();
+    }
+}
+
+async function checkUserRole(userId) {
+    try {
+        const { data, error } = await supabaseClient
+            .from('profiles')
+            .select('role')
+            .eq('id', userId)
+            .single();
+
+        if (data && data.role === 'admin') {
+            adminBtn.classList.remove('hidden');
+        } else {
+            adminBtn.classList.add('hidden');
+        }
+    } catch (err) {
+        console.error('Error fetching role:', err);
+    }
+}
+
+async function handleAuthSubmit(e) {
+    e.preventDefault();
+    const email = emailInput.value.trim();
+    const password = passwordInput.value.trim();
+    const username = usernameInput.value.trim();
+
+    authMessage.textContent = 'Processing...';
+
+    if (authMode === 'signup') {
+        // Sign Up
+        const { data, error } = await supabaseClient.auth.signUp({
+            email: email,
+            password: password,
+            options: {
+                data: {
+                    username: username
+                }
+            }
+        });
+
+        if (error) {
+            authMessage.textContent = error.message;
+            authMessage.style.color = '#ff6b6b';
+        } else if (data.session) {
+            // Auto-login successful (Email confirmation disabled)
+            authMessage.textContent = 'Success! Signing you in...';
+            authMessage.style.color = '#51cf66';
+            // handleSession will be triggered by onAuthStateChange
+        } else {
+            // Email confirmation enabled
+            authMessage.textContent = 'Success! Please check your email for confirmation.';
+            authMessage.style.color = '#51cf66';
+        }
+    } else {
+        // Sign In
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email: email,
+            password: password
+        });
+
+        if (error) {
+            authMessage.textContent = error.message;
+            authMessage.style.color = '#ff6b6b';
+        } else {
+            // handled by onAuthStateChange
+            authMessage.textContent = '';
+        }
+    }
+}
+
+async function handleLogout() {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) console.error('Error logging out:', error);
+}
+
+// Admin Logic
+async function loadAllUsers() {
+    userList.innerHTML = '<p style="color:var(--color-text-muted)">Loading users...</p>';
+
+    try {
+        // Admins can see all profiles via RLS
+        const { data, error } = await supabaseClient
+            .from('profiles')
+            .select('*')
+            .order('username', { ascending: true });
+
+        if (error) throw error;
+
+        userList.innerHTML = data.map(profile => `
+            <li class="user-item">
+                <div class="user-info">
+                    <span class="user-username">${escapeHtml(profile.username || 'No Username')}</span>
+                    <span style="font-size:0.8rem; color:var(--color-text-muted)">ID: ${profile.id}</span>
+                </div>
+                <div style="display:flex; align-items:center;">
+                    <span class="user-role-badge ${profile.role === 'admin' ? 'admin' : ''}">${profile.role}</span>
+                </div>
+            </li>
+        `).join('');
+
+    } catch (err) {
+        console.error('Error loading users:', err);
+        userList.innerHTML = '<p style="color:#ff6b6b">Failed to load users. Are you sure you are an admin?</p>';
+    }
 }
 
 // Core Logic
-function handleAddTask(e) {
+
+async function loadTasks() {
+    try {
+        const { data, error } = await supabaseClient
+            .from('tasks')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        tasks = data || [];
+        renderTasks();
+    } catch (error) {
+        console.error('Error loading tasks:', error);
+        // Fallback or alert? For now silent fail or console log
+        // Maybe show an alert if key is missing
+        if (error.message.includes('apikey')) {
+            alert('Please check your app.js and set the correct Supabase API Key!');
+        }
+    }
+}
+
+async function handleAddTask(e) {
     e.preventDefault();
     const text = taskInput.value.trim();
-    
+
     if (text) {
         const newTask = {
-            id: Date.now(),
+            id: Date.now(), // Keeping strict number ID as per plan, though Supabase could handle it
             text: text,
             completed: false,
-            createdAt: new Date().toISOString()
+            created_at: new Date().toISOString(),
+            user_id: user.id
         };
-        
-        tasks.unshift(newTask); // Add to top
-        saveTasks();
+
+        // Optimistic update
+        tasks.unshift(newTask);
         renderTasks();
         taskInput.value = '';
+
+        try {
+            const { error } = await supabaseClient
+                .from('tasks')
+                .insert([newTask]);
+
+            if (error) {
+                console.error('Error adding task:', error);
+                // Rollback
+                tasks = tasks.filter(t => t.id !== newTask.id);
+                renderTasks();
+                alert('Failed to add task to database.');
+            }
+        } catch (err) {
+            console.error('Unexpected error:', err);
+        }
     }
 }
 
-function toggleTask(id) {
-    tasks = tasks.map(task => 
-        task.id === id ? { ...task, completed: !task.completed } : task
-    );
-    saveTasks();
+async function toggleTask(id) {
+    // Find task
+    const taskIndex = tasks.findIndex(t => t.id === id);
+    if (taskIndex === -1) return;
+
+    const oldTask = tasks[taskIndex];
+    const newStatus = !oldTask.completed;
+
+    // Optimistic update
+    const updatedTasks = [...tasks];
+    updatedTasks[taskIndex] = { ...oldTask, completed: newStatus };
+    tasks = updatedTasks;
     renderTasks();
+
+    try {
+        const { error } = await supabaseClient
+            .from('tasks')
+            .update({ completed: newStatus })
+            .eq('id', id);
+
+        if (error) throw error;
+    } catch (error) {
+        console.error('Error toggling task:', error);
+        // Rollback
+        tasks[taskIndex] = oldTask;
+        renderTasks();
+        alert('Failed to update task.');
+    }
 }
 
-function deleteTask(id) {
+async function deleteTask(id) {
     const item = document.querySelector(`.todo-item[data-id="${id}"]`);
+
+    // Optimistic removal (keep animation logic?)
+    // To keep animation we have to wait a bit before removing from DOM/State
+    // But for DB sync we should probably start the request.
+
     if (item) {
-        // Add fade out animation class
         item.classList.add('fade-out');
-        
-        // Wait for animation to finish before removing from state
-        item.addEventListener('animationend', () => {
+
+        // Wait for animation
+        item.addEventListener('animationend', async () => {
+            // Remove from state
+            const previousTasks = [...tasks];
             tasks = tasks.filter(task => task.id !== id);
-            saveTasks();
             renderTasks();
+
+            // DB Call
+            try {
+                const { error } = await supabaseClient
+                    .from('tasks')
+                    .delete()
+                    .eq('id', id);
+
+                if (error) throw error;
+            } catch (error) {
+                console.error('Error deleting task:', error);
+                // Rollback
+                tasks = previousTasks;
+                renderTasks();
+                alert('Failed to delete task.');
+            }
         }, { once: true });
-    } else {
-        // Fallback if DOM element not found
-        tasks = tasks.filter(task => task.id !== id);
-        saveTasks();
+    }
+}
+
+async function clearCompleted() {
+    const completedTasks = tasks.filter(t => t.completed);
+    if (completedTasks.length === 0) return;
+
+    const previousTasks = [...tasks];
+
+    // Optimistic
+    tasks = tasks.filter(task => !task.completed);
+    renderTasks();
+
+    try {
+        // Delete all completed
+        // Supabase doesn't support 'in' with delete easily in one chained call widely known without looking up specific syntax, 
+        // but .in('id', [ids]) works.
+        const ids = completedTasks.map(t => t.id);
+        const { error } = await supabaseClient
+            .from('tasks')
+            .delete()
+            .in('id', ids);
+
+        if (error) throw error;
+
+    } catch (error) {
+        console.error('Error clearing completed:', error);
+        tasks = previousTasks;
         renderTasks();
     }
-}
-
-function clearCompleted() {
-    tasks = tasks.filter(task => !task.completed);
-    saveTasks();
-    renderTasks();
-}
-
-// Persistence
-function saveTasks() {
-    localStorage.setItem('proTasker_tasks', JSON.stringify(tasks));
-}
-
-function loadTasks() {
-    const stored = localStorage.getItem('proTasker_tasks');
-    if (stored) {
-        tasks = JSON.parse(stored);
-    }
-    renderTasks();
 }
 
 // Rendering
@@ -147,11 +429,7 @@ function renderTasks() {
         todoList.innerHTML = '';
     } else {
         emptyState.classList.add('hidden');
-        
-        // Efficient rendering using map and join, but we want to preserve animation for new items?
-        // Simple re-render is easier for this level of complexity. 
-        // For production apps, we'd do DOM diffing, but innerHTML is fine here.
-        
+
         todoList.innerHTML = filteredTasks.map(task => `
             <li class="todo-item ${task.completed ? 'completed' : ''}" data-id="${task.id}">
                 <div class="checkbox-animate">
