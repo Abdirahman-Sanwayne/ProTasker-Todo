@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProTasker | Master Your Day</title>
+    <meta name="description" content="A professional, aesthetic to-do list application to manage your daily tasks with style.">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="index.css">
+    
+    <!-- Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+</head>
+<body>
+
+    <div class="background-mesh">
+        <div class="mesh-blob blob-1"></div>
+        <div class="mesh-blob blob-2"></div>
+        <div class="mesh-blob blob-3"></div>
+    </div>
+
+    <main class="app-container">
+        <header class="app-header">
+            <div class="logo-area">
+                <span class="material-icons-round logo-icon">check_circle</span>
+                <h1>ProTasker</h1>
+            </div>
+            <div class="date-display" id="dateDisplay">
+                <!-- Date inserted via JS -->
+            </div>
+        </header>
+
+        <section class="input-section glass-panel">
+            <form id="todoForm" class="todo-form">
+                <div class="input-group">
+                    <input type="text" id="taskInput" placeholder="What needs to be done?" autocomplete="off" required>
+                    <label for="taskInput" class="input-label">New Task</label>
+                </div>
+                <button type="submit" class="add-btn" aria-label="Add Task">
+                    <span class="material-icons-round">add</span>
+                </button>
+            </form>
+        </section>
+
+        <section class="filters-section">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="active">Active</button>
+            <button class="filter-btn" data-filter="completed">Completed</button>
+        </section>
+
+        <section class="list-section">
+            <ul id="todoList" class="todo-list">
+                <!-- Tasks inserted via JS -->
+            </ul>
+            
+            <div id="emptyState" class="empty-state hidden">
+                <span class="material-icons-round empty-icon">task_alt</span>
+                <p>All caught up!</p>
+                <span class="sub-text">Enjoy your day.</span>
+            </div>
+        </section>
+        
+        <footer class="app-footer">
+            <span id="itemsLeft">0 items left</span>
+            <button id="clearCompleted" class="text-btn">Clear Completed</button>
+        </footer>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
