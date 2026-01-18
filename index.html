@@ -82,9 +82,10 @@
                 </div>
 
                 <form id="authForm" class="auth-form">
-                    <div id="usernameGroup" class="input-group hidden">
-                        <input type="text" id="usernameInput" placeholder="Username" autocomplete="username">
-                        <label for="usernameInput" class="input-label">Username</label>
+
+                    <div id="phoneGroup" class="input-group hidden">
+                        <input type="tel" id="phoneInput" placeholder="Phone Number" autocomplete="tel">
+                        <label for="phoneInput" class="input-label">Phone Number</label>
                     </div>
                     <div class="input-group">
                         <input type="email" id="emailInput" placeholder="Email address" required autocomplete="email">
@@ -96,12 +97,21 @@
                         <label for="passwordInput" class="input-label">Password</label>
                     </div>
 
+                    <div id="otpGroup" class="input-group hidden">
+                        <input type="text" id="otpInput" placeholder="Enter SMS Code" autocomplete="one-time-code"
+                            maxlength="6">
+                        <label for="otpInput" class="input-label">SMS Code</label>
+                    </div>
+
                     <button type="submit" class="add-btn auth-submit-btn">
                         <span id="authSubmitText">Sign In</span>
                         <span class="material-icons-round">arrow_forward</span>
                     </button>
                 </form>
                 <p id="authMessage" class="auth-footer"></p>
+                <button id="resendBtn" class="text-btn hidden"
+                    style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--color-primary);">Resend SMS
+                    Code</button>
             </div>
         </div>
 

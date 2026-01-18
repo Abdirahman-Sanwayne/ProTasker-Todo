@@ -36,11 +36,18 @@ const authOverlay = document.getElementById('authOverlay');
 const authForm = document.getElementById('authForm');
 const emailInput = document.getElementById('emailInput');
 const passwordInput = document.getElementById('passwordInput');
-const usernameInput = document.getElementById('usernameInput');
-const usernameGroup = document.getElementById('usernameGroup');
+
+const phoneInput = document.getElementById('phoneInput');
+const phoneGroup = document.getElementById('phoneGroup');
+const otpInput = document.getElementById('otpInput');
+const otpGroup = document.getElementById('otpGroup');
 const authSubmitText = document.getElementById('authSubmitText');
 const authMessage = document.getElementById('authMessage');
 const authTabs = document.querySelectorAll('.auth-tab');
+const resendBtn = document.getElementById('resendBtn');
+let signupEmail = '';
+let signupPhone = '';
+let isVerifying = false;
 
 const userSection = document.getElementById('userSection');
 const userEmailDisplay = document.getElementById('userEmail');
@@ -75,6 +82,7 @@ function initEventListeners() {
     todoForm.addEventListener('submit', handleAddTask);
     authForm.addEventListener('submit', handleAuthSubmit);
     logoutBtn.addEventListener('click', handleLogout);
+    resendBtn.addEventListener('click', handleResend);
 
     // Auth Tabs
     authTabs.forEach(tab => {
@@ -84,15 +92,26 @@ function initEventListeners() {
             authMode = tab.dataset.tab;
 
             if (authMode === 'signup') {
-                usernameGroup.classList.remove('hidden');
+                phoneGroup.classList.remove('hidden');
                 authSubmitText.textContent = 'Sign Up';
-                usernameInput.required = true;
+                phoneInput.required = false; // Phone is optional profile data
+                // Reset Verify State
+                isVerifying = false;
+                otpGroup.classList.add('hidden');
+                emailInput.closest('.input-group').classList.remove('hidden');
+                passwordInput.closest('.input-group').classList.remove('hidden');
             } else {
-                usernameGroup.classList.add('hidden');
+                phoneGroup.classList.add('hidden');
                 authSubmitText.textContent = 'Sign In';
-                usernameInput.required = false;
+                phoneInput.required = false;
+                // Reset Verify State
+                isVerifying = false;
+                otpGroup.classList.add('hidden');
+                emailInput.closest('.input-group').classList.remove('hidden');
+                passwordInput.closest('.input-group').classList.remove('hidden');
             }
             authMessage.textContent = '';
+            resendBtn.classList.add('hidden');
         });
     });
 
@@ -173,22 +192,47 @@ async function checkUserRole(userId) {
     }
 }
 
+async function updateUserProfile(userId, phone, email) {
+    try {
+        const { error } = await supabaseClient
+            .from('profiles')
+            .update({
+                phone: phone,
+                email: email
+            })
+            .eq('id', userId);
+
+        if (error) {
+            console.error('Error updating profile:', error);
+        }
+    } catch (err) {
+        console.error('Unexpected error updating profile:', err);
+    }
+}
+
 async function handleAuthSubmit(e) {
     e.preventDefault();
     const email = emailInput.value.trim();
     const password = passwordInput.value.trim();
-    const username = usernameInput.value.trim();
+    const phone = phoneInput.value.trim();
 
     authMessage.textContent = 'Processing...';
 
+    // Sign up / Sign in
     if (authMode === 'signup') {
-        // Sign Up
+        if (!email) {
+            authMessage.textContent = 'Email is required.';
+            authMessage.style.color = '#ff6b6b';
+            return;
+        }
+
+        // Sign Up with Email + Password
         const { data, error } = await supabaseClient.auth.signUp({
             email: email,
             password: password,
             options: {
                 data: {
-                    username: username
+                    phone: phone
                 }
             }
         });
@@ -197,13 +241,13 @@ async function handleAuthSubmit(e) {
             authMessage.textContent = error.message;
             authMessage.style.color = '#ff6b6b';
         } else if (data.session) {
-            // Auto-login successful (Email confirmation disabled)
+            // Already fully verified (e.g., email confirmation disabled)
+            await updateUserProfile(data.user.id, phone, email);
             authMessage.textContent = 'Success! Signing you in...';
             authMessage.style.color = '#51cf66';
-            // handleSession will be triggered by onAuthStateChange
-        } else {
-            // Email confirmation enabled
-            authMessage.textContent = 'Success! Please check your email for confirmation.';
+        } else if (data.user) {
+            // User created, may need email confirmation
+            authMessage.textContent = 'Account created! Check your email to confirm your account.';
             authMessage.style.color = '#51cf66';
         }
     } else {
@@ -217,7 +261,6 @@ async function handleAuthSubmit(e) {
             authMessage.textContent = error.message;
             authMessage.style.color = '#ff6b6b';
         } else {
-            // handled by onAuthStateChange
             authMessage.textContent = '';
         }
     }
@@ -226,6 +269,28 @@ async function handleAuthSubmit(e) {
 async function handleLogout() {
     const { error } = await supabaseClient.auth.signOut();
     if (error) console.error('Error logging out:', error);
+}
+
+async function handleResend() {
+    if (!signupPhone) return;
+
+    resendBtn.textContent = 'Sending...';
+    resendBtn.disabled = true;
+
+    const { error } = await supabaseClient.auth.signInWithOtp({
+        phone: signupPhone
+    });
+
+    if (error) {
+        authMessage.textContent = 'Error resending: ' + error.message;
+        authMessage.style.color = '#ff6b6b';
+        resendBtn.textContent = 'Try Resend Again';
+        resendBtn.disabled = false;
+    } else {
+        authMessage.textContent = 'Code resent!';
+        authMessage.style.color = '#51cf66';
+        resendBtn.textContent = 'SMS Sent';
+    }
 }
 
 // Admin Logic
@@ -237,14 +302,14 @@ async function loadAllUsers() {
         const { data, error } = await supabaseClient
             .from('profiles')
             .select('*')
-            .order('username', { ascending: true });
+            .order('email', { ascending: true });
 
         if (error) throw error;
 
         userList.innerHTML = data.map(profile => `
             <li class="user-item">
                 <div class="user-info">
-                    <span class="user-username">${escapeHtml(profile.username || 'No Username')}</span>
+                    <span class="user-username">${escapeHtml(profile.email || 'No Email')}</span>
                     <span style="font-size:0.8rem; color:var(--color-text-muted)">ID: ${profile.id}</span>
                 </div>
                 <div style="display:flex; align-items:center;">
